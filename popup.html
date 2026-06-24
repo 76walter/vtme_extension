@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VTME Pro Extractor</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --bg-dark: #0f172a;
+            --card-bg: rgba(30, 41, 59, 0.7);
+            --text-main: #f8fafc;
+            --text-dim: #94a3b8;
+            --accent: #22d3ee;
+            --danger: #ef4444;
+            --success: #10b981;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            width: 400px;
+            /* Largura fixa para o Popup */
+            min-height: 500px;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .header {
+            padding: 24px 20px;
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .header i {
+            font-size: 24px;
+            color: var(--accent);
+            filter: drop-shadow(0 0 8px rgba(34, 211, 238, 0.4));
+        }
+
+        .header h1 {
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+
+        .content {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            scrollbar-width: thin;
+            scrollbar-color: var(--primary) transparent;
+        }
+
+        .section {
+            margin-bottom: 24px;
+        }
+
+        .label-group {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .section-title {
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-dim);
+            font-weight: 600;
+        }
+
+        select,
+        button {
+            width: 100%;
+            padding: 12px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            background: var(--card-bg);
+            color: white;
+            font-size: 14px;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+        }
+
+        select:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary) 0%, #1d4ed8 100%);
+            border: none;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 12px;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(37, 99, 235, 0.3);
+        }
+
+        .btn-primary:active {
+            transform: translateY(0);
+        }
+
+        .output-container {
+            position: relative;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            margin-top: 16px;
+            transition: all 0.3s ease;
+        }
+
+        #mask-output {
+            padding: 16px;
+            font-family: 'Monaco', 'Consolas', monospace;
+            font-size: 13px;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            min-height: 200px;
+            color: #e2e8f0;
+        }
+
+        .privacy-blur {
+            filter: blur(5px);
+            user-select: none;
+        }
+
+        .btn-copy {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            width: auto;
+            padding: 8px 12px;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            z-index: 10;
+        }
+
+        .btn-copy:hover {
+            background: var(--primary);
+            border-color: var(--primary);
+        }
+
+        .status-bar {
+            padding: 12px 20px;
+            background: rgba(15, 23, 42, 0.8);
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            font-size: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        #status-msg {
+            color: var(--accent);
+            font-weight: 500;
+        }
+
+        /* Toggle Switch Custom */
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 34px;
+            height: 20px;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #334155;
+            transition: .4s;
+            border-radius: 20px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 14px;
+            width: 14px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+
+        input:checked+.slider {
+            background-color: var(--primary);
+        }
+
+        input:checked+.slider:before {
+            transform: translateX(14px);
+        }
+
+        .privacy-control {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 11px;
+            color: var(--text-dim);
+        }
+    </style>
+</head>
+
+<body>
+    <div class="header">
+        <i class="fas fa-microchip"></i>
+        <h1>VTME PRO EXPLORER</h1>
+    </div>
+
+    <div class="content">
+        <div class="section">
+            <button id="btn-extract" class="btn-primary">
+                <i class="fas fa-bolt"></i> EXTRAIR DO VTME
+            </button>
+        </div>
+
+        <div class="section">
+            <div class="label-group">
+                <span class="section-title">Modelo de Máscara</span>
+            </div>
+            <select id="mask-type">
+                <option value="suporte">🛠️ Suporte Técnico</option>
+                <option value="geral">📑 Geral</option>
+                <option value="troca_titularidade">👤 Troca de Titularidade</option>
+                <option value="portabilidade_movel">📱 Portabilidade Móvel</option>
+                <option value="portabilidade_fixo">📞 Portabilidade Fixo</option>
+                <option value="verificar_cancelamento">🔍 Verificar Cancelamento</option>
+                <option value="cancelamento_churn">🚫 Cancelamento "Churn"</option>
+                <option value="cancelamento_operacao">⚙️ Cancelamento "Operação"</option>
+                <option value="fatura">💰 Máscara para Faturas</option>
+                <option value="desconto">📉 Máscara para Desconto</option>
+                <option value="reagendamento">📅 Máscara para Reagendamento</option>
+                <option value="venda_check">✅ CHECK (BKO)</option>
+                <option value="parcelamento_fibra">💳 Parcelamento Fibra</option>
+                <option value="parcelamento_smb">🏢 Parcelamento SMB</option>
+            </select>
+        </div>
+
+        <div class="section">
+            <span class="section-title">Visualização</span>
+            <div class="output-container">
+                <button id="btn-copy" class="btn-copy">
+                    <i class="far fa-copy"></i>
+                </button>
+                <pre id="mask-output">Aguardando extração...</pre>
+            </div>
+        </div>
+    </div>
+
+    <div class="status-bar">
+        <span id="status-msg">Pronto para iniciar</span>
+        <span>v2.0 Beta</span>
+    </div>
+
+    <script src="xlsx.full.min.js"></script>
+    <script src="popup.js"></script>
+</body>
+
+</html>
