@@ -267,6 +267,27 @@ function scrapeVTMEData() {
         return true;
     }
 
+    function getValueAfterElement(el) {
+        if (!el) return '';
+        let val = '';
+        if (el.nextSibling && el.nextSibling.nodeType === 3) { // Node.TEXT_NODE is 3
+            val = el.nextSibling.textContent.replace(/[·•]/g, '').trim();
+        }
+        if (!val && el.nextElementSibling) {
+            val = el.nextElementSibling.innerText.replace(/[·•]/g, '').trim();
+        }
+        if (!val && el.nextSibling) {
+            val = el.nextSibling.textContent.replace(/[·•]/g, '').trim();
+        }
+        return val.replace(/^[:\s\-\·\•\s]+/, '').trim();
+    }
+
+    function isValidEmail(email) {
+        if (!email) return false;
+        const clean = email.trim();
+        return clean.includes('@') && clean.includes('.') && !/abertura|cancelamento|mãe|contato|nascimento|consultor/i.test(clean);
+    }
+
     // 1. EXTRAÇÃO DIRECIONADA E OBRIGATÓRIA DA DATA DE NASCIMENTO FORNECIDA
     try {
         const xpathNascimentoFornecido = "/html/body/div[1]/div/orb-modal-v3/div/div[2]/div/div/orb-dynamic-component/pedido-modal/div[2]/pedido-visualizar/div/div/div[7]/pedido-visualizar-pessoas/div/orb-card-v3[1]/div/div/div/div[2]/orb-card-row-v3[3]/div/div[2]/div/span";
@@ -422,15 +443,19 @@ function scrapeVTMEData() {
         const xpathEmailBackup = "/html/body/div[1]/div/orb-modal-v3/div/div[2]/div/div/orb-dynamic-component/pedido-tim-fibra-modal/div[2]/pedido-tim-fibra-visualizar/div/div/div[5]/cliente-card-v3/orb-card-v3/div/div/div/orb-card-row-v3[3]/div/div[2]/div";
         
         let emailEl = getElementByXPath(xpathEmailLink);
+        let extractedEmail = '';
         if (emailEl) {
-            data.email = emailEl.innerText.replace(/Email:/i, '').trim();
+            extractedEmail = emailEl.innerText.replace(/Email:/i, '').trim();
         } else {
             let backupEl = getElementByXPath(xpathEmailBackup);
             if (backupEl) {
                 const linkInterno = backupEl.querySelector('a');
                 let textoRaw = linkInterno ? linkInterno.innerText.trim() : backupEl.innerText.trim();
-                data.email = textoRaw.replace(/Email:/i, '').trim();
+                extractedEmail = textoRaw.replace(/Email:/i, '').trim();
             }
+        }
+        if (isValidEmail(extractedEmail)) {
+            data.email = extractedEmail;
         }
     } catch (e) {
         console.error("Erro ao extrair o e-mail do titular:", e);
@@ -459,12 +484,12 @@ function scrapeVTMEData() {
         if (!data.contato1_card7 || !data.contato2_card7) {
             const strong1 = getElementByXPath(xpathStrongContato1Card7);
             const strong2 = getElementByXPath(xpathStrongContato2Card7);
-            if (strong1 && strong1.nextElementSibling && !data.contato1_card7) {
-                const val = strong1.nextElementSibling.innerText.replace('·', '').trim();
+            if (strong1 && !data.contato1_card7) {
+                const val = getValueAfterElement(strong1);
                 if (isValidPhoneNumber(val)) data.contato1_card7 = val;
             }
-            if (strong2 && strong2.nextElementSibling && !data.contato2_card7) {
-                const val = strong2.nextElementSibling.innerText.replace('·', '').trim();
+            if (strong2 && !data.contato2_card7) {
+                const val = getValueAfterElement(strong2);
                 if (isValidPhoneNumber(val)) data.contato2_card7 = val;
             }
         }
@@ -474,12 +499,12 @@ function scrapeVTMEData() {
             if (paiDivCard7) {
                 const bolds = paiDivCard7.querySelectorAll('strong');
                 bolds.forEach(b => {
-                    if (b.innerText.includes('Contato 1') && b.nextElementSibling && !data.contato1_card7) {
-                        const val = b.nextElementSibling.innerText.replace('·', '').trim();
+                    if (b.innerText.includes('Contato 1') && !data.contato1_card7) {
+                        const val = getValueAfterElement(b);
                         if (isValidPhoneNumber(val)) data.contato1_card7 = val;
                     }
-                    if (b.innerText.includes('Contato 2') && b.nextElementSibling && !data.contato2_card7) {
-                        const val = b.nextElementSibling.innerText.replace('·', '').trim();
+                    if (b.innerText.includes('Contato 2') && !data.contato2_card7) {
+                        const val = getValueAfterElement(b);
                         if (isValidPhoneNumber(val)) data.contato2_card7 = val;
                     }
                 });
@@ -514,12 +539,12 @@ function scrapeVTMEData() {
         if (!data.contato1_card8 || !data.contato2_card8) {
             const strong1 = getElementByXPath(xpathStrongContato1Card8);
             const strong2 = getElementByXPath(xpathStrongContato2Card8);
-            if (strong1 && strong1.nextElementSibling && !data.contato1_card8) {
-                const val = strong1.nextElementSibling.innerText.replace('·', '').trim();
+            if (strong1 && !data.contato1_card8) {
+                const val = getValueAfterElement(strong1);
                 if (isValidPhoneNumber(val)) data.contato1_card8 = val;
             }
-            if (strong2 && strong2.nextElementSibling && !data.contato2_card8) {
-                const val = strong2.nextElementSibling.innerText.replace('·', '').trim();
+            if (strong2 && !data.contato2_card8) {
+                const val = getValueAfterElement(strong2);
                 if (isValidPhoneNumber(val)) data.contato2_card8 = val;
             }
         }
@@ -529,12 +554,12 @@ function scrapeVTMEData() {
             if (paiDivCard8) {
                 const bolds = paiDivCard8.querySelectorAll('strong');
                 bolds.forEach(b => {
-                    if (b.innerText.includes('Contato 1') && b.nextElementSibling && !data.contato1_card8) {
-                        const val = b.nextElementSibling.innerText.replace('·', '').trim();
+                    if (b.innerText.includes('Contato 1') && !data.contato1_card8) {
+                        const val = getValueAfterElement(b);
                         if (isValidPhoneNumber(val)) data.contato1_card8 = val;
                     }
-                    if (b.innerText.includes('Contato 2') && b.nextElementSibling && !data.contato2_card8) {
-                        const val = b.nextElementSibling.innerText.replace('·', '').trim();
+                    if (b.innerText.includes('Contato 2') && !data.contato2_card8) {
+                        const val = getValueAfterElement(b);
                         if (isValidPhoneNumber(val)) data.contato2_card8 = val;
                     }
                 });
@@ -557,7 +582,8 @@ function scrapeVTMEData() {
         const cnpjEmailRepEl = getElementByXPath(xpathCnpjEmailRep);
         if (cnpjEmailRepEl) {
             const linkEmail = cnpjEmailRepEl.querySelector('a');
-            data.cnpj_email_rep = linkEmail ? linkEmail.innerText.replace(/Email:/i, '').trim() : cnpjEmailRepEl.innerText.replace(/Email:/i, '').trim();
+            const val = linkEmail ? linkEmail.innerText.replace(/Email:/i, '').trim() : cnpjEmailRepEl.innerText.replace(/Email:/i, '').trim();
+            if (isValidEmail(val)) data.cnpj_email_rep = val;
         }
 
         // Mapeamento do Nome do Representante Legal
@@ -577,12 +603,61 @@ function scrapeVTMEData() {
 
         const xpathCnpjMaeRep = "/html/body/div[1]/div/orb-modal-v3/div/div[2]/div/div/orb-dynamic-component/pedido-tim-fibra-modal/div[2]/pedido-tim-fibra-visualizar/div/div/div[6]/orb-card-v3/div/div/orb-card-row-v3[8]/div/div[2]/div/span";
         let cnpjMaeRepEl = getElementByXPath(xpathCnpjMaeRep);
+        let textoMaeRep = '';
         if (cnpjMaeRepEl) {
-            let textoMaeRep = cnpjMaeRepEl.innerText.trim();
-            if (textoMaeRep.toUpperCase().includes("NOME DA MÃE")) {
-                textoMaeRep = textoMaeRep.replace(/Nome da Mãe:/i, '').trim();
+            const temp = cnpjMaeRepEl.innerText.trim().replace(/Nome da Mãe:/i, '').replace(/Mãe:/i, '').trim();
+            if (isValidMotherName(temp)) {
+                textoMaeRep = temp;
             }
-            if (textoMaeRep) data.cnpj_mae_rep = textoMaeRep;
+        }
+
+        const card6Xpath = "/html/body/div[1]/div/orb-modal-v3/div/div[2]/div/div/orb-dynamic-component/pedido-tim-fibra-modal/div[2]/pedido-tim-fibra-visualizar/div/div/div[6]/orb-card-v3";
+        const card6El = getElementByXPath(card6Xpath);
+
+        // Se falhar ou estiver vazio, busca de forma abrangente no Card 6 (representante legal) ou no documento inteiro
+        if (!textoMaeRep) {
+            const searchContainer = card6El || document;
+            const candidateElements = searchContainer.querySelectorAll('span, div, orb-card-row-v3');
+            for (const el of candidateElements) {
+                const txt = el.innerText || el.textContent || '';
+                const match = txt.match(/\b(?:Mãe|Nome da Mãe):\s*([A-Za-zÀ-ÖØ-öø-ÿ\s]+)/i);
+                if (match) {
+                    const nomePossivel = match[1].trim();
+                    if (isValidMotherName(nomePossivel)) {
+                        textoMaeRep = nomePossivel;
+                        break;
+                    }
+                }
+            }
+        }
+
+        // Verifica se é um contrato CNPJ de fato para aplicar os overrides
+        let eCNPJ = false;
+        try {
+            const docTarget = document.querySelector('pedido-tim-fibra-visualizar cliente-card-v3 orb-card-row-v3 orb-copy-value-v3 span span.ng-binding') ||
+                              document.querySelector('cliente-card-v3 orb-card-row-v3[orb-icon="cpf"] span.ng-binding') ||
+                              document.querySelector('cliente-card-v3 orb-copy-value-v3 span span.ng-binding') ||
+                              document.querySelector('cliente-card-v3 orb-copy-value-v3 span span.ng-binding');
+            if (docTarget) {
+                const limpo = docTarget.innerText.replace(/\D/g, '');
+                if (limpo.length > 11 && limpo !== '22249845000158') {
+                    eCNPJ = true;
+                }
+            }
+        } catch (err) {}
+
+        if (eCNPJ) {
+            if (textoMaeRep && textoMaeRep !== 'Não consta no VTME') {
+                textoMaeRep = textoMaeRep.replace(/Nome da Mãe:/i, '').replace(/Mãe:/i, '').trim();
+                data.cnpj_mae_rep = textoMaeRep;
+                data.nome_mae = textoMaeRep;
+            } else {
+                data.cnpj_mae_rep = 'Não consta no VTME';
+                data.nome_mae = 'Não consta no VTME';
+            }
+        } else if (textoMaeRep) {
+            textoMaeRep = textoMaeRep.replace(/Nome da Mãe:/i, '').replace(/Mãe:/i, '').trim();
+            data.cnpj_mae_rep = textoMaeRep;
         }
 
         // Nome da Mãe específico para SMB
@@ -613,7 +688,8 @@ function scrapeVTMEData() {
         const xpathCnpjEmailRep2 = "/html/body/div[1]/div/orb-modal-v3/div/div[2]/div/div/orb-dynamic-component/pedido-tim-fibra-modal/div[2]/pedido-tim-fibra-visualizar/div/div/div[8]/orb-card-v3/div/orb-card-row-v3[2]/div/div[2]/div/orb-copy-value-v3/span/span[1]";
         let cnpjEmailRepElNovo = getElementByXPath(xpathCnpjEmailRep1) || getElementByXPath(xpathCnpjEmailRep2);
         if (cnpjEmailRepElNovo) {
-            data.cnpj_email_rep = cnpjEmailRepElNovo.innerText.replace(/Email:/i, '').trim();
+            const val = cnpjEmailRepElNovo.innerText.replace(/Email:/i, '').trim();
+            if (isValidEmail(val)) data.cnpj_email_rep = val;
         }
     } catch (e) {
         console.error("Erro na extração dos XPaths do bloco corporativo [6/7/8]:", e);
@@ -623,7 +699,10 @@ function scrapeVTMEData() {
     try {
         const xpathEmail = "/html/body/div[1]/div/orb-modal-v3/div/div[2]/div/div/orb-dynamic-component/pedido-modal/div[2]/pedido-visualizar/div/div/div[7]/pedido-visualizar-pessoas/div/orb-card-v3[1]/div/div/div/div[2]/orb-card-row-v3[1]/div/div[2]/div";
         const emailEl = getElementByXPath(xpathEmail);
-        if (emailEl) data.admin_email = emailEl.innerText.replace(/Email:/i, '').trim();
+        if (emailEl) {
+            const val = emailEl.innerText.replace(/Email:/i, '').trim();
+            if (isValidEmail(val)) data.admin_email = val;
+        }
 
         const xpathTelefone = "/html/body/div[1]/div/orb-modal-v3/div/div[2]/div/div/orb-dynamic-component/pedido-modal/div[2]/pedido-visualizar/div/div/div[7]/pedido-visualizar-pessoas/div/orb-card-v3[1]/div/div/div/div[2]/orb-card-row-v3[2]/div/div[2]/div";
         const telEl = getElementByXPath(xpathTelefone);
@@ -631,12 +710,12 @@ function scrapeVTMEData() {
             const strongsInternos = telEl.querySelectorAll('strong');
             if (strongsInternos.length > 0) {
                 strongsInternos.forEach(si => {
-                    if (si.innerText.includes('Contato 1') && si.nextElementSibling) {
-                        const val = si.nextElementSibling.innerText.replace('·', '').trim();
+                    if (si.innerText.includes('Contato 1')) {
+                        const val = getValueAfterElement(si);
                         if (isValidPhoneNumber(val)) data.vtme_contato1 = val;
                     }
-                    if (si.innerText.includes('Contato 2') && si.nextElementSibling) {
-                        const val = si.nextElementSibling.innerText.replace('·', '').trim();
+                    if (si.innerText.includes('Contato 2')) {
+                        const val = getValueAfterElement(si);
                         if (isValidPhoneNumber(val)) data.vtme_contato2 = val;
                     }
                 });
@@ -711,8 +790,19 @@ function scrapeVTMEData() {
                 }
             }
 
-            const endereco = clienteCard.querySelector('orb-card-row-v3[orb-icon="endereco"] .ng-binding');
-            if (endereco) data.endereco = endereco.innerText.trim();
+            const enderecoEl = clienteCard.querySelector('orb-card-row-v3[orb-icon="endereco"] [ng-transclude]') ||
+                               clienteCard.querySelector('orb-card-row-v3[orb-icon="endereco"] .ng-scope') ||
+                               clienteCard.querySelector('orb-card-row-v3[orb-icon="endereco"] .ng-binding') ||
+                               clienteCard.querySelector('orb-card-row-v3[orb-icon="endereco"]');
+            if (enderecoEl) {
+                let text = enderecoEl.innerText.trim();
+                text = text.replace(/^Endereço:\s*/i, '').trim();
+                data.endereco = text;
+                const cityUfMatch = text.match(/([^,]+)\s*\/\s*([A-Z]{2})/);
+                if (cityUfMatch && !data.uf) {
+                    data.uf = cityUfMatch[2].trim().toUpperCase();
+                }
+            }
         }
     } catch(e) {}
 
@@ -736,14 +826,7 @@ function scrapeVTMEData() {
             const strongs = container.querySelectorAll('strong, b, label');
             strongs.forEach(strong => {
                 const labelText = strong.innerText.replace(':', '').trim().toUpperCase();
-                let nextEl = strong.nextElementSibling;
-                let value = "";
-                if (nextEl && (nextEl.tagName === 'SPAN' || nextEl.classList.contains('ng-binding'))) {
-                    value = nextEl.innerText.trim();
-                } else if (strong.nextSibling) {
-                    value = strong.nextSibling.textContent.trim();
-                }
-                value = value.replace(/^[:\s\-\·\•\s]+/, '').trim();
+                let value = getValueAfterElement(strong);
                 if (!value) return;
 
                 if ((labelText === 'CLIENTE' || labelText === 'RAZÃO SOCIAL' || labelText === 'NOME/RAZÃO SOCIAL' || labelText === 'NOME' || labelText === 'EMPRESA') && !data.nome_cliente) data.nome_cliente = value;
@@ -755,7 +838,7 @@ function scrapeVTMEData() {
                     }
                 }
                 if (labelText === 'NOME FANTASIA') data.nome_fantasia = value;
-                if ((labelText === 'MAE' || labelText === 'MÃE' || labelText === 'MAÃE') && !data.nome_mae) data.nome_mae = value;
+                if ((labelText === 'MAE' || labelText === 'MÃE' || labelText === 'MAÃE' || labelText === 'NOME DA MÃE' || labelText === 'NOME DA MAE') && !data.nome_mae) data.nome_mae = value;
                 if ((labelText === 'DATA DE NASCIMENTO' || labelText === 'NASCIMENTO' || labelText === 'NASC' || labelText === 'DATA DE NASC.') && !data.data_nascimento) data.data_nascimento = value;
                 if (labelText === 'PLANO' || labelText === 'PLANO CONTRATADO') data.plano = value;
                 if ((labelText === 'VALOR' || labelText === 'VALOR DO PLANO' || labelText === 'MENSALIDADE' || labelText === 'VALOR PLANO') && !data.valor_plano) {
@@ -773,10 +856,23 @@ function scrapeVTMEData() {
                 if (labelText === 'VENCIMENTO' || labelText === 'DATA DE VENCIMENTO') data.data_vencimento = value;
                 if (labelText === 'PROTOCOLO') data.protocolo = value;
                 if (labelText === 'EMAIL' || labelText === 'E-MAIL') {
-                    if (!data.email) data.email = value.replace(/Email:/i, '').trim();
+                    const val = value.replace(/Email:/i, '').trim();
+                    if (!data.email && isValidEmail(val)) data.email = val;
                 }
                 if ((labelText === 'CONSULTOR' || labelText === 'CONSULTOR(A)' || labelText === 'VENDEDOR') && !data.consultor) data.consultor = value;
                 if ((labelText === 'SUPERVISOR' || labelText === 'SUPERVISOR(A)' || labelText === 'LIDER') && !data.supervisor) data.supervisor = value;
+                if ((labelText === 'CONTATO 1' || labelText === 'CONTATO1') && !data.vtme_contato1) {
+                    if (isValidPhoneNumber(value)) {
+                        data.vtme_contato1 = value;
+                        if (!data.contato1_card7) data.contato1_card7 = value;
+                    }
+                }
+                if ((labelText === 'CONTATO 2' || labelText === 'CONTATO2') && !data.vtme_contato2) {
+                    if (isValidPhoneNumber(value)) {
+                        data.vtme_contato2 = value;
+                        if (!data.contato2_card7) data.contato2_card7 = value;
+                    }
+                }
             });
         });
     } catch(e) {}
@@ -876,7 +972,11 @@ function scrapeVTMEData() {
             'PORTABILIDADE', 'FIXO', 'MOVEL', 'CHIP', 'DADOS', 'BANCARIOS', 
             'CONFIRMAR', 'SOLICITAR', 'CANCELAR', 'CANCELAMENTO', 'OBSERVAÇÃO', 
             'OBSERVACOES', 'ATENÇÃO', 'ATENCAO', 'ALERT', 'ALERTA', 'CLIENTE',
-            'SUPORTE', 'VISITA', 'TÉCNICA', 'TECNICA', 'BKO', 'CHECK', 'TIM'
+            'SUPORTE', 'VISITA', 'TÉCNICA', 'TECNICA', 'BKO', 'CHECK', 'TIM',
+            'CONSULTOR', 'SUPERVISOR', 'VENDEDOR', 'ABERTURA', 'CONTRATO', 
+            'GERENTE', 'ASSINATURA', 'LIDER', 'USER', 'USUARIO', 'USUÁRIO',
+            'PAI', 'PADRASTO', 'MADRASTA', 'IRMAO', 'IRMÃO', 'IRMA', 'IRMÃ',
+            'FILHO', 'FILHA', 'AVO', 'AVÓ', 'AVÔ'
         ];
         const upper = clean.toUpperCase();
         for (const word of blacklist) {
@@ -885,10 +985,10 @@ function scrapeVTMEData() {
         return true;
     }
 
-    if (data.nome_mae && !isValidMotherName(data.nome_mae)) {
+    if (data.nome_mae && data.nome_mae !== 'Não consta no VTME' && !isValidMotherName(data.nome_mae)) {
         data.nome_mae = '';
     }
-    if (data.cnpj_mae_rep && !isValidMotherName(data.cnpj_mae_rep)) {
+    if (data.cnpj_mae_rep && data.cnpj_mae_rep !== 'Não consta no VTME' && !isValidMotherName(data.cnpj_mae_rep)) {
         data.cnpj_mae_rep = '';
     }
 
@@ -902,6 +1002,14 @@ function scrapeVTMEData() {
         data.supervisor = data.supervisor.replace(/[·•]/g, '').trim();
         if (data.supervisor.toLowerCase() === 'wmbsilva') {
             data.supervisor = '';
+        }
+    }
+
+    // Extração automática do valor do plano a partir do nome do plano (caso o valor_plano não tenha sido detectado)
+    if (data.plano && !data.valor_plano) {
+        const priceMatch = data.plano.match(/(\d+[\.,]\d{2})\s*$/) || data.plano.match(/(\d+[\.,]\d{2})/);
+        if (priceMatch) {
+            data.valor_plano = "R$ " + priceMatch[1].trim();
         }
     }
 

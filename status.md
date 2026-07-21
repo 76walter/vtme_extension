@@ -116,5 +116,22 @@ Este arquivo documenta as recentes melhorias e correções feitas nos seletores 
 - **Mensagem Global de Ausência de Dados:** Para qualquer campo em qualquer máscara (exceto o protocolo), caso a variável correspondente esteja vazia ou ausente no VTME, o campo será preenchido automaticamente com a mensagem `"[nome do campo] não consta no VTME"` (ex: `Nome da mãe não consta no VTME`, `Data de nascimento não consta no VTME`, `CPF não consta no VTME`, etc.), fornecendo feedback explícito sobre dados em falta.
 - **Protocolo Vazio:** O campo `Protocolo:` em todas as máscaras aplicáveis (`Geral` e `Suporte Técnico`) agora é gerado intencionalmente vazio, permitindo que o usuário digite o número do protocolo manualmente de forma rápida.
 
+---
+
+## 9. Ajustes de Extração (Endereço Completo, Contatos e Valor do Plano)
+- **Extração de Endereço Completo:** Aprimorado o seletor para capturar o conteúdo transposto (usando classes `.ng-scope` e diretiva `ng-transclude`) além de `.ng-binding`, garantindo o preenchimento correto de endereços compostos no VTME (ex: `R S ROQUE, 1630, HORTO FLORESTAL, CASA, 31035265, Belo Horizonte/MG, 0`).
+- **Contatos (Contato 1 e Contato 2):** Implementada a função `getValueAfterElement` para navegar corretamente pelos nós de texto irmãos das tags `<strong>` de Contatos (que por padrão vinham separados por um ponto `·` e não envelopados por elementos `span` ou classes `.ng-binding`), garantindo a captura precisa de ambos os contatos.
+- **Valor do Plano:** Adicionado fallback pós-processamento que extrai automaticamente o valor monetário do plano (ex: `119,99`) a partir do nome completo do plano (ex: `Tim Fibra 600MB GloboPlay Débito 119,99`), caso a extração direta do valor do plano falhe ou não esteja disponível na tela.
+- **Nome da Mãe em Contratos CNPJ**: Caso o contrato seja de cliente CNPJ, o campo `Nome da Mãe:` agora é extraído a partir dos dados do Representante Legal (Card 6) buscando por elementos contendo `"Mãe: [Nome]"` ou `"Nome da Mãe: [Nome]"`. Caso não seja encontrado em nenhuma das fontes do Card 6, o campo será preenchido com a mensagem `"Não consta no VTME"`.
+- **Proteção Contra Deslocamento de Layout (CNPJ)**:
+  - **Validação de Mãe**: A lista de termos desconsiderados (`blacklist` no `isValidMotherName`) foi estendida para barrar palavras como `CONSULTOR`, `SUPERVISOR`, `VENDEDOR`, `ABERTURA`, `CONTRATO`, etc., bem como outros graus de parentesco e termos redundantes (`PAI`, `PADRASTO`, `MADRASTA`, `IRMAO`, `IRMÃO`, `IRMA`, `IRMÃ`, `FILHO`, `FILHA`, `AVO`, `AVÓ`, `AVÔ`). Além disso, em clientes CNPJ, o nome da mãe do cliente passa a ser permanentemente sincronizado/sobrescrito com o nome da mãe do Representante Legal, bloqueando dados de consultores, pais ou fallbacks incorretos.
+  - **Validação de E-mail**: Implementamos o utilitário `isValidEmail` para certificar que os e-mails capturados possuem formato adequado (com `@` e `.`) e não contenham palavras-chave erradas resultantes de deslocamento de linha, impedindo a exibição de strings como `"Abertura: 11/12/2025"` no campo de E-mail.
+  - **Filtro de Falsos-Positivos de CNPJ**: O validador de contratos corporativos (`eCNPJ`) foi ajustado para consultar diretamente o elemento de documento do cliente na ficha cadastral, ignorando o CNPJ estático do parceiro/vendedor (`22.249.845/0001-58`) ou números com 14 dígitos (como OS e seriais). Isso previne falsos-positivos em páginas de clientes CPF, assegurando que o nome da mãe da Pessoa Física (ex: `ROSIANE APARECIDA VIEIRA CARDOSO DOS PRAZERES`) seja mantido íntegro.
+  - **Mapeamento do Rótulo "Nome da Mãe"**: Adicionamos o mapeamento explícito dos rótulos `"NOME DA MÃE"` e `"NOME DA MAE"` na varredura global de labels (anteriormente o script só testava `"MAE"`, `"MÃE"` ou `"MAÃE"`), viabilizando a extração da mãe do cliente em contratos CPF (ex: `LUZIA LUCAS DA SILVA`).
+
+
+
+
+
 
 
