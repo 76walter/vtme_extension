@@ -825,6 +825,8 @@ function scrapeVTMEData() {
         containers.forEach(container => {
             const strongs = container.querySelectorAll('strong, b, label');
             strongs.forEach(strong => {
+                // Ignora cabeçalhos de tabela
+                if (strong.closest('th') || strong.closest('thead')) return;
                 const labelText = strong.innerText.replace(':', '').trim().toUpperCase();
                 let value = getValueAfterElement(strong);
                 if (!value) return;
@@ -873,6 +875,15 @@ function scrapeVTMEData() {
                         if (!data.contato2_card7) data.contato2_card7 = value;
                     }
                 }
+                if ((labelText.includes('QUANTIDADE DE ACESSO') || labelText.includes('QUANTIDADE DE ACESSOS') || labelText.includes('QTDE ACESSOS') || labelText.includes('ACESSO') || labelText.includes('ACESSOS')) && !data.quantidade_acesso) {
+                    data.quantidade_acesso = value;
+                }
+                if ((labelText.includes('DATA DA ATIVAÇÃO') || labelText.includes('DATA DE ATIVAÇÃO') || labelText.includes('DATA ATIVAÇÃO') || labelText.includes('DATA ATIVACAO') || labelText.includes('ATIVADO EM') || labelText.includes('ATIVAÇÃO') || labelText.includes('ATIVACAO')) && !data.data_ativacao) {
+                    data.data_ativacao = value;
+                }
+                if ((labelText.includes('FILIAL') || labelText === 'FILIAL') && !data.filial) {
+                    data.filial = value;
+                }
             });
         });
     } catch(e) {}
@@ -891,7 +902,109 @@ function scrapeVTMEData() {
             const cityUfMatch = enderecoGeral.match(/([^,]+)\s*\/\s*([A-Z]{2})/);
             if (cityUfMatch) data.uf = cityUfMatch[2].trim();
         }
+        const labelTextUpper = labelText.toUpperCase();
+        if ((labelTextUpper.includes('QUANTIDADE DE ACESSO') || labelTextUpper.includes('QUANTIDADE DE ACESSOS') || labelTextUpper.includes('QTDE ACESSOS') || labelTextUpper.includes('ACESSO') || labelTextUpper.includes('ACESSOS')) && value && !data.quantidade_acesso) {
+            data.quantidade_acesso = value;
+        }
+        if ((labelTextUpper.includes('DATA DA ATIVAÇÃO') || labelTextUpper.includes('DATA DE ATIVAÇÃO') || labelTextUpper.includes('DATA ATIVAÇÃO') || labelTextUpper.includes('DATA ATIVACAO') || labelTextUpper.includes('ATIVADO EM') || labelTextUpper.includes('ATIVAÇÃO') || labelTextUpper.includes('ATIVACAO')) && value && !data.data_ativacao) {
+            data.data_ativacao = value;
+        }
+        if ((labelTextUpper.includes('FILIAL') || labelTextUpper === 'FILIAL') && value && !data.filial) {
+            data.filial = value;
+        }
     });
+
+    // Scanner adicional para tabelas tr/td (para casos como Quantidade de Acesso e Data da Ativação do Pedido em td)
+    try {
+        const rows = document.querySelectorAll('tr, div.row, div.layout-row');
+        rows.forEach(row => {
+            if (row.closest('thead') || row.closest('th')) return;
+            const tds = row.querySelectorAll('td, th');
+            if (tds.length >= 2) {
+                for (let i = 0; i < tds.length - 1; i++) {
+                    const labelText = tds[i].innerText.replace(':', '').trim().toUpperCase();
+                    const value = tds[i+1].innerText.trim();
+                    if (!value) continue;
+
+                    if ((labelText.includes('QUANTIDADE DE ACESSO') || labelText.includes('QUANTIDADE DE ACESSOS') || labelText.includes('QTDE ACESSOS') || labelText.includes('ACESSO') || labelText.includes('ACESSOS')) && !data.quantidade_acesso) {
+                        data.quantidade_acesso = value;
+                    }
+                    if ((labelText.includes('DATA DA ATIVAÇÃO') || labelText.includes('DATA DE ATIVAÇÃO') || labelText.includes('DATA ATIVAÇÃO') || labelText.includes('DATA ATIVACAO') || labelText.includes('ATIVADO EM') || labelText.includes('ATIVAÇÃO') || labelText.includes('ATIVACAO')) && !data.data_ativacao) {
+                        data.data_ativacao = value;
+                    }
+                }
+            }
+        });
+    } catch (e) {
+        console.error("Erro no scanner de tr/td:", e);
+    }
+
+    // Scanner específico para a linha de produtos (linhaPedido.produtos)
+    try {
+        const trs = document.querySelectorAll('tr');
+        for (const tr of trs) {
+            const tds = tr.querySelectorAll('td');
+            if (tds.length >= 4) {
+                let cellPhone = '';
+                let cellContrato = '';
+                let cellDate = '';
+                let cellIccid = '';
+                let cellPortabilidade = '';
+                let cellStatus = '';
+                
+                tds.forEach(td => {
+                    const txt = td.innerText.trim();
+                    const clean = txt.replace(/\D/g, '');
+                    
+                    // 1. Data de Ativação
+                    if (/^\d{2}\/\d{2}\/\d{4}$/.test(txt)) {
+                        cellDate = txt;
+                    }
+                    // 2. ICCID (ou '--')
+                    else if ((clean.length >= 19 && clean.length <= 22 && clean.startsWith('89')) || txt === '--') {
+                        cellIccid = txt;
+                    }
+                    // 3. Telefone/Acesso GSM
+                    else if (clean.length === 11) {
+                        cellPhone = txt;
+                    }
+                    // 4. Contrato / Pedido (geralmente 5 a 9 dígitos)
+                    else if (/^\d{5,9}$/.test(clean)) {
+                        cellContrato = txt;
+                    }
+                    
+                    // 5. Portabilidade
+                    if (td.querySelector('orb-tag-v3[orb-value*="Portabilidade"], orb-tag-v3[title*="Sim"], orb-tag-v3[title*="Não"]') || /Sim|Não/i.test(txt)) {
+                        const portMatch = txt.match(/Sim|Não/i);
+                        if (portMatch) {
+                            cellPortabilidade = portMatch[0].trim();
+                        }
+                    }
+                    
+                    // 6. Status
+                    if (txt.includes('ATIVO') || txt.includes('CANCELADO') || txt.includes('SUSPENSO') || txt.includes('Processamento')) {
+                        const statusMatch = txt.match(/ATIVO|CANCELADO|SUSPENSO|Em Processamento/i);
+                        if (statusMatch) {
+                            cellStatus = statusMatch[0].trim().toUpperCase();
+                        }
+                    }
+                });
+                
+                // Se a linha tem o padrão de um produto com telefone e data de ativação (o ICCID pode ser '--' ou um número)
+                if (cellPhone && cellDate) {
+                    data.quantidade_acesso = cellPhone;
+                    data.contrato = cellContrato;
+                    data.data_ativacao = cellDate;
+                    data.iccid = cellIccid;
+                    data.portabilidade = cellPortabilidade;
+                    data.status = cellStatus;
+                    break;
+                }
+            }
+        }
+    } catch (e) {
+        console.error("Erro ao escanear linha de produto:", e);
+    }
 
     const pageText = document.body.innerText;
     if (!data.cnpj) {
@@ -907,6 +1020,7 @@ function scrapeVTMEData() {
     // --- POS-PROCESSAMENTO E VALIDACAO CPF VS CNPJ ---
     let cpfIdentificado = null;
     let cnpjIdentificado = null;
+    const parceiroCNPJLimpo = '22249845000158';
 
     try {
         const docTarget = document.querySelector('pedido-tim-fibra-visualizar cliente-card-v3 orb-card-row-v3 orb-copy-value-v3 span span.ng-binding') ||
@@ -921,11 +1035,28 @@ function scrapeVTMEData() {
                 cnpjIdentificado = docTarget.innerText.trim();
             }
         }
+
+        // Scanner alternativo robusto de botões de cópia (para capturar CNPJ/CPF fora do local padrão)
+        if (!cnpjIdentificado) {
+            const copyElements = document.querySelectorAll('[ng-click*="copyToClipboard"], orb-copy-value-v3');
+            for (const el of copyElements) {
+                const parent = el.parentElement;
+                const bindingSpan = el.querySelector('span.ng-binding') || (parent ? parent.querySelector('span.ng-binding') : null);
+                if (bindingSpan) {
+                    const txt = bindingSpan.innerText.trim();
+                    const limpo = txt.replace(/\D/g, '');
+                    if (limpo.length === 14 && limpo !== parceiroCNPJLimpo) {
+                        cnpjIdentificado = txt;
+                        break;
+                    } else if (limpo.length === 11 && !cpfIdentificado) {
+                        cpfIdentificado = txt;
+                    }
+                }
+            }
+        }
     } catch (e) {
         console.error("Erro ao identificar documento principal no pos-processamento:", e);
     }
-
-    const parceiroCNPJLimpo = '22249845000158';
 
     // Se o CNPJ extraído for o CNPJ do parceiro/vendedor, limpa-o de data.cnpj
     if (data.cnpj) {
@@ -935,8 +1066,8 @@ function scrapeVTMEData() {
         }
     }
 
-    // Determina se o cliente principal é CPF
-    const eClienteCPF = cpfIdentificado || (data.cpf_cliente && !cnpjIdentificado);
+    // Determina se o cliente principal é CPF (se CNPJ foi identificado, obrigatoriamente é cliente CNPJ)
+    const eClienteCPF = !cnpjIdentificado && (cpfIdentificado || (data.cpf_cliente && !data.cnpj));
 
     if (eClienteCPF) {
         // Cliente CPF: CNPJ deve ficar totalmente vazio
@@ -1011,6 +1142,31 @@ function scrapeVTMEData() {
         if (priceMatch) {
             data.valor_plano = "R$ " + priceMatch[1].trim();
         }
+    }
+
+    try {
+        const teamMembers = [];
+        const els = document.querySelectorAll('div.ng-scope, div.ng-binding, span.ng-binding, span.ng-scope, div[ng-if*="getIsLoading()"]');
+        els.forEach(el => {
+            const txt = el.innerText.trim();
+            if (txt.includes('·') || txt.includes('•')) {
+                const cleanTxt = txt.replace(/\s+/g, ' ').trim();
+                const parts = cleanTxt.split(/[·•]/);
+                if (parts.length === 2) {
+                    const name = parts[0].trim();
+                    const user = parts[1].trim();
+                    if (name.length > 2 && user.length > 2 && user.length < 25 && !/contato|telefone|email|endereço/i.test(name)) {
+                        const formatted = `${name} · ${user}`;
+                        if (!teamMembers.includes(formatted)) {
+                            teamMembers.push(formatted);
+                        }
+                    }
+                }
+            }
+        });
+        data.equipe_lista = teamMembers;
+    } catch (e) {
+        console.error("Erro ao extrair lista da equipe:", e);
     }
 
     return data;
@@ -1353,6 +1509,53 @@ function generateMask(data, type) {
             'ENDEREÇO: ' + obterCampo(data.endereco, 'Endereço') + n +
             'PLANO CONTRATADO: ' + obterCampo(data.plano, 'Plano') + n + n +
             'SOLICITAÇÃO: ';
+    }
+
+    if (t.includes('cobranca') || t.includes('adimplencia')) {
+        let nomeLimpo = obterCampo(data.nome_cliente, 'Nome');
+        let cpfExtraido = '';
+
+        // Se o nome terminar com um CPF (11 dígitos seguidos)
+        const matchCpf = nomeLimpo.match(/\b\d{11}\b$/);
+        if (matchCpf) {
+            cpfExtraido = matchCpf[0];
+            nomeLimpo = nomeLimpo.replace(/\b\d{11}\b$/, '').trim();
+        } else {
+            cpfExtraido = data.cpf_cliente ? String(data.cpf_cliente).replace(/\D/g, '') : '';
+        }
+
+        // Se a equipe lista existir, removemos a extensão ' · usuario' de cada um dos membros
+        let equipeStr = '';
+        if (data.equipe_lista && data.equipe_lista.length > 0) {
+            const equipeNomes = data.equipe_lista.map(membro => {
+                const parts = membro.split(/[·•]/);
+                return parts[0].trim();
+            });
+            equipeStr = equipeNomes.join(n) + n;
+        } else {
+            equipeStr = 'ROMULO DA SILVA SOUSA' + n +
+                        'WENDELL URQUIZA MEIRA' + n;
+        }
+
+        return '##########  SETOR  DE COBRANÇA / ADIMPLÊNCIA  ##########' + n + n +
+            'NOME: ' + nomeLimpo + n +
+            'CPF: ' + cpfExtraido + n +
+            'CNPJ:' + (data.cnpj ? formatCPFCNPJ(data.cnpj) : '') + n +
+            'CONTATO 1:' + (c1 ? String(c1).trim() : '') + n +
+            'CONTATO 2:' + (c2 ? String(c2).trim() : '') + n +
+            'EMAIL: ' + obterCampo(emailLimpo, 'Email') + n +
+            'ENDEREÇO: ' + obterCampo(data.endereco, 'Endereço') + n + n +
+            '* LISTA DE ACESSO.' + n + n +
+            'QUANTIDADE DE ACESSO (GSM): ' + (data.quantidade_acesso ? String(data.quantidade_acesso).trim() : '') + n +
+            'CONTRATO: ' + (data.contrato ? String(data.contrato).trim() : '') + n +
+            'DATA DA ATIVAÇÃO DO PEDIDO: ' + (data.data_ativacao ? String(data.data_ativacao).trim() : '') + n +
+            'ICCID: ' + (data.iccid ? String(data.iccid).trim() : '') + n +
+            'PORTABILIDADE: ' + (data.portabilidade ? String(data.portabilidade).trim() : '') + n +
+            'STATUS: ' + (data.status ? String(data.status).trim() : '') + n + n +
+            'EQUIPE:' + n +
+            equipeStr +
+            'FILIAL: ' + (data.filial ? String(data.filial).trim() : 'AEX TELECOM - RECIFE') + n + n +
+            'Cliente desconhece as cobranças e relata que nunca solicitou portabilidade ou serviços TIM.';
     }
 
     console.warn(`⚠️ Nenhuma máscara mapeada coincidiu com "${t}". Caindo no layout genérico.`);
